@@ -1153,9 +1153,9 @@ const names=['공간 디자이너','전시 기획자','패션 디자이너'],tit
 const clues=[[[462,439,'도면','바닥의 가운데 줄이 입구와 창가를 이어요.'],[1038,271,'창문','창가의 자연광을 독서에 활용해 보세요.']],[[241,497,'작품집','시선은 왼쪽 첫 작품에서 출발해요.'],[665,198,'조명','따뜻한 빛을 비추면 파란색은 어떻게 보일까요?']],[[111,287,'원단','반복 무늬는 크기에 따라 다른 리듬을 만들어요.'],[894,370,'드레스폼','옷의 외곽선인 실루엣은 멀리서도 보여요.']]]
 let j,d,key,who,raf,drag,begin,history=[],fabric,stamp
 const furniture=['소파','탁자','독서 의자','책장','나무','조명','칸막이','모둠 책상','스툴'],works=['새벽 안개','아침의 원','유리 도시','붉은 파도','노을','별의 강'],cuts=['비대칭 드레스','미니 드레스','슬릿 드레스','볼 가운']
-function fresh(){return {step:0,found:[],list:[],sel:0,wall:0,arts:[0,2,4],light:0,cut:0,tint:'#b13355',ink:'#ffdb93',pattern:1,size:36,scale:1,title:title[j],idea:'',name:who}}
+function fresh(){return {zone:0,step:0,found:[],list:[],sel:0,wall:0,arts:[0,2,4],light:0,cut:0,tint:'#b13355',ink:'#ffdb93',pattern:1,size:36,scale:1,title:title[j],idea:'',name:who}}
 function save(){try{localStorage.setItem(key,JSON.stringify(d))}catch{note.textContent='저장 공간이 부족해요. 포트폴리오를 파일로 내려받으세요.'}}
-window.newJob=async(k,user)=>{j=k;who=user||'';key='ArtCity09:'+k+':'+who;d=fresh();try{d=JSON.parse(localStorage.getItem(key))||d}catch{} history=[];await Promise.all(pics.map(i=>i.decode()))
+window.newJob=async(k,user)=>{j=k;who=user||'';key='ArtCity09:'+k+':'+who;d=fresh();try{d=JSON.parse(localStorage.getItem(key))||d}catch{} d.zone??=0;history=[];await Promise.all(pics.map(i=>i.decode()))
 document.querySelector('#city').hidden=true;root.hidden=false;render()}
 el('out').onclick=()=>{save();cancelAnimationFrame(raf);root.hidden=true;document.querySelector('#city').hidden=false;window.resumeTown()}
 el('reset').onclick=()=>{if(confirm('이 작업실의 현재 디자인을 지우고 새로 시작할까요?')){history=[];d=fresh();render()}}
@@ -1169,7 +1169,33 @@ function glow(x,y,r,color){let g=c.createRadialGradient(x,y,0,x,y,r);g.addColorS
 function shadow(x,y,w,h){c.save();c.translate(x,y);c.scale(1,h/w);glow(0,0,w,'#230f20a6');c.restore()}
 function bounds(o){let w=[270,139,127,172,158,88,220,243,125][o.id]*o.s,h=w*[.89,1.09,1.24,1.3,1.28,1.97,.97,.81,1.09][o.id];return [o.x-w/2,o.y-h,w,h]}
 const boxes=[[10,11,438,382],[462,0,365,396],[876,10,337,378],[35,395,378,457],[461,394,370,438],[942,406,207,406],[39,853,343,398],[403,849,490,400],[913,842,330,360]]
-function blocked(o){return Math.abs(o.x-600)<bounds(o)[2]/2+52&&o.y>325}
+function route(){
+ let row=[{x:600,path:[],cost:0}]
+ for(let y=670;y>=310;y-=10){
+ let next=[]
+ for(let x=520;x<=680;x+=10){
+ let hit=d.list.find(o=>{let w=bounds(o)[2];return Math.abs(o.x-x)<w*.42+32&&y<=o.y+12&&y>=o.y-Math.min(78,w*.36)-12})
+ if(hit)continue
+ let best=row.filter(p=>Math.abs(p.x-x)<=10).sort((a,b)=>a.cost+Math.abs(x-a.x)-b.cost-Math.abs(x-b.x))[0]
+ if(best)next.push({x,path:[...best.path,[x,y]],cost:best.cost+Math.abs(best.x-x)+Math.abs(x-600)*.03})
+ }
+ if(!next.length)return {path:row[0].path,ok:false,y}
+ row=next.sort((a,b)=>a.cost-b.cost)
+ }
+ return {path:row[0].path,ok:true}
+}
+function assessment(){
+ let zones=[d.list.filter(o=>o.x<600),d.list.filter(o=>o.x>=600)]
+ let options=zones.map((items,i)=>{
+ let others=zones[1-i], seats=L=>L.filter(o=>[0,2,8].includes(o.id)),has=(L,id)=>L.some(o=>o.id===id)
+ let read=seats(items).length>0, talk=has(others,7)||has(others,0)||has(others,8)||seats(others).length>=2||has(others,1)&&seats(others).length>0
+ return {i,read,talk,score:10*(+read+ +talk)+3*has(items,3)+2*has(others,7)+has(items,2),items,others}
+ })
+ let {i,read,talk,items,others}=d.zone?options[d.zone-1]:options.sort((a,b)=>b.score-a.score)[0]
+ let ok=route().ok,desc=L=>[...new Set(L.map(o=>furniture[o.id]))].join(' · ')||'비어 있어요'
+ let custom=d.zone&&items.length&&others.length&&d.idea.trim().length>0
+ return [(ok&&read&&talk?'✦ 미션 성공!':ok&&custom?'✦ 나만의 배치 완성':'✧ 배치 점검'),(i?'오른쪽':'왼쪽')+' 독서 공간  |  '+desc(items),(i?'왼쪽':'오른쪽')+' 대화 공간  |  '+desc(others),ok?'✓ 가운데로 창가까지 걸어갈 수 있어요.':'중앙 통로가 좁아요. 빨간 표시 옆 가구를 조금 옮겨 보세요.',read&&talk?'두 활동을 나누었어요. 친구들의 말소리를 줄일 방법도 생각해 보세요.':custom?'직접 지정한 용도와 설명을 작품에 담았어요.':!read?'어디에 앉아 읽을까요? 의자나 소파를 놓아 보세요.':'친구들이 마주 볼 자리를 만들어 보세요.'].join('\n\n')
+}
 function room(t){
  c.drawImage(pics[0],0,0,1200,680)
  rect(0,0,1200,680,['#6f401519','#18335350','#da87314d'][d.wall])
@@ -1177,7 +1203,13 @@ function room(t){
  for(let i=0;i<17;i++){let y=306+i*23;for(let x=-380+(i*113)%370;x<1200;x+=370){let g=c.createLinearGradient(x,y,x+365,y+20);g.addColorStop(0,'#ba855d');g.addColorStop(.5,'#e5b98a');g.addColorStop(1,'#c28e66');rect(x,y,369,22.6,g)}}
  for(let i=0;i<5;i++){c.save();c.transform(1,0,-.62,1,0,0);rect(903+i*136,306,108,390,'#fff2bb52');c.restore()}
  for(let x of [274,923]){let color=[['#708476','#b87352'],['#58748d','#827593'],['#d69154','#9a5352']][d.wall][+(x>500)];rect(x-212,374,424,238,color,42);c.strokeStyle='#fff5c49c';c.lineWidth=3;c.beginPath();c.roundRect(x-202,384,404,218,34);c.stroke();for(let i=0;i<50;i++)rect(x-180+i*7.3,612,3,7,color)}
- if(d.step<3){let stop=Math.max(309,...d.list.filter(blocked).map(o=>o.y));rect(548,310,104,370,'#fffee325');for(let y=659;y>310;y-=25)rect(596,y,8,13,y<stop?'#bb3838':'#fff8ce',4);txt('↑ 입구',600,662,18,'#301c29');if(d.step===2){let y=644-(t/8%340);glow(600,Math.max(stop,y),35,stop>310?'#f84225':'#fff');rect(587,Math.max(stop,y)-13,26,26,'#fff8cc',13)}}
+ if(d.step<3){
+ let r=d.step===2?cachedRoute:route()
+ for(let [i,[x,y]] of r.path.entries())if(i%2===0)rect(x-4,y-6,8,12,'#fff8ce',4)
+ if(!r.ok){rect(531,r.y-16,138,32,'#a22e35',14);txt('통로 확인',600,r.y+6,17)}
+ txt('↑ 입구',600,662,18,'#301c29')
+ if(d.step===2&&r.path.length){let [x,y]=r.path[Math.floor(Math.max(0,t)/90)%r.path.length];glow(x,y,36,'#ffefae');rect(x-11,y-11,22,22,'#fff8cc',11)}
+ }
  for(let o of [...d.list].sort((a,b)=>a.y-b.y)){let [x,y,w,h]=bounds(o);shadow(o.x,o.y-h*(o.id===5?.04:.16),w*.77,o.id===5?24:h*.35);c.save();c.translate(o.x,o.y);c.scale(o.flip?-1:1,1);c.drawImage(pics[3],...boxes[o.id],-w/2,-h,w,h);c.restore();if(d.step===1&&o===d.list[d.sel]){c.strokeStyle='#fff6c5';c.lineWidth=3;c.setLineDash([7,5]);c.strokeRect(x,y,w,h);c.setLineDash([])}}
 }
 function gallery(t){
@@ -1186,18 +1218,29 @@ function gallery(t){
  let active=d.step===2?Math.floor(t/2400)%3:d.sel
  for(let i=0;i<3;i++){let x=225+375*i,k=d.arts[i],s=i===active&&d.step===2?148:127
  glow(x,215,315,['#ffefbfaa','#f5ffffa8','#ffc27bcd'][d.light]);rect(x-33,60,66,16,'#392933',5)
- c.save();c.shadowColor='#27172799';c.shadowOffsetY=14;c.shadowBlur=22;rect(x-s-16,272-s-16,s*2+32,s*2+32,d.step===1&&i===active?'#ffbb4a':'#633b26');c.restore()
+ c.save();c.shadowColor='#27172799';c.shadowOffsetY=14;c.shadowBlur=22;rect(x-s-16,272-s-16,s*2+32,s*2+32,['#633b26','#ce9c4d','#201e27'][d.frames?.[i]||0]);c.restore()
  rect(x-s-10,262-s,s*2+20,s*2+20,'#fff7e9');c.drawImage(pics[4],k%3*512,Math.floor(k/3)*512,512,512,x-s,272-s,s*2,s*2);rect(x-s,272-s,s*2,s*2,['#ffbb4421','#559aff18','#ff8a1b50'][d.light])
- rect(x-82,456,164,40,'#241d2bdf',4);txt('0'+(i+1)+'   '+works[k],x,483,18)
+ if(d.step===1&&i===active)txt('◆',x,110,22,'#ffb943');rect(x-82,456,164,40,'#241d2bdf',4);txt('0'+(i+1)+'   '+works[k],x,483,18)
  if(d.step===2&&i!==active)rect(x-185,77,370,455,'#10092473',8)}
 }
+function tile(){
+ label('나만의 무늬 · 칸을 눌러 그리세요')
+ let grid=document.createElement('div');grid.style='display:grid;grid-template-columns:repeat(8,1fr);max-width:210px;margin:auto'
+ tools.append(grid);d.bits??=Array(64).fill(0)
+ for(let i=0;i<64;i++){
+ let b=btn('',()=>{d.bits[i]^=1;refresh();paint();save()},false,grid)
+ function refresh(){b.style='aspect-ratio:1;margin:1px;padding:0;border-radius:3px;background:'+(d.bits[i]?d.ink:d.tint)}
+ b.setAttribute('aria-label',(Math.floor(i/8)+1)+'행 '+(1+i%8)+'열');refresh()
+ }
+ btn('무늬 지우기',()=>{d.bits=Array(64).fill(0);render()})
+}
 function dress(t){
- let hash=[d.cut,d.tint,d.pattern,d.size,d.ink].join()
+ let hash=[d.cut,d.tint,d.pattern,d.size,d.ink,d.bits].join()
  if(stamp!==hash){stamp=hash;fabric=document.createElement('canvas');fabric.width=fabric.height=627;let f=fabric.getContext('2d',{willReadFrequently:true});f.drawImage(pics[5],d.cut%2*627,Math.floor(d.cut/2)*627,627,627,0,0,627,627)
  let pixels=f.getImageData(0,0,627,627),a=pixels.data
  for(let i=0;i<a.length;i+=4){a[i+3]=Math.min(255,Math.max(0,(a[i+3]-203)*6))}
  f.putImageData(pixels,0,0);f.globalCompositeOperation='source-atop';f.globalAlpha=.82;f.fillStyle=d.tint;f.fillRect(0,0,627,627);f.fillStyle=d.ink;let s=d.size
- if(d.pattern)for(let y=0;y<650;y+=s)for(let x=(y/s%2)*s/2;x<660;x+=s){f.save();f.translate(x,y);f.rotate(.65);if(d.pattern===1){f.beginPath();f.ellipse(0,0,s*.08,s*.21,0,0,7);f.fill()}else if(d.pattern===2)f.fillRect(-s*.12,-s*.12,s*.24,s*.24);else f.fillRect(-s*.5,0,s,4);f.restore()}
+ if(d.pattern)for(let y=0;y<650;y+=s)for(let x=(y/s%2)*s/2;x<660;x+=s){f.save();f.translate(x,y);if(d.pattern===4){d.bits?.forEach((v,i)=>{if(v)f.fillRect((i%8)*s/8,(i>>3)*s/8,s/8+.2,s/8+.2)});f.restore();continue}f.rotate(.65);if(d.pattern===1){f.beginPath();f.ellipse(0,0,s*.08,s*.21,0,0,7);f.fill()}else if(d.pattern===2)f.fillRect(-s*.12,-s*.12,s*.24,s*.24);else f.fillRect(-s*.5,0,s,4);f.restore()}
  f.globalCompositeOperation='multiply';f.globalAlpha=1;let mask=document.createElement('canvas');mask.width=mask.height=627;mask.getContext('2d').putImageData(pixels,0,0);f.drawImage(mask,0,0);f.globalCompositeOperation='destination-in';f.drawImage(mask,0,0)}
  c.drawImage(pics[2],0,0,1200,680);rect(0,0,1200,680,['#170d2399','#151951b0','#70204188'][d.light]);let test=d.step===2,h=test?400+150*Math.cos(t/1050):590,x=600+(test?190*Math.sin(t/1050):0),y=test?575+(h-400)*.34:638
  glow(x,290,460,'#fff2ccbe');shadow(x,y-8,h*.48,33);c.drawImage(fabric,x-h/2,y-h,h,h)
@@ -1210,33 +1253,37 @@ cv.onpointerdown=e=>{let [x,y]=pos(e);if(!d.step){clues[j].forEach(([a,b],i)=>{i
  if(d.step!==1)return
  if(j===1){d.sel=Math.max(0,Math.min(2,Math.round((x-225)/375)));render();return}
  if(j)return
- let o=[...d.list].sort((a,b)=>b.y-a.y).find(o=>{let [l,u,w,h]=bounds(o);return x>=l&&x<=l+w&&y>=u&&y<=u+h})
+ let o=[...d.list].sort((a,b)=>Number(b===d.list[d.sel])-Number(a===d.list[d.sel])||b.y-a.y).find(o=>{let [l,u,w,h]=bounds(o);return x>=l&&x<=l+w&&y>=u&&y<=u+h})
  if(o){checkpoint();d.sel=d.list.indexOf(o);drag=[x-o.x,y-o.y];cv.setPointerCapture(e.pointerId);render()}}
 function fit(o){let w=bounds(o)[2]/2;o.x=Math.max(w,Math.min(1200-w,o.x));o.y=Math.max(328,Math.min(671,o.y))}
 cv.onpointermove=e=>{if(!drag)return;let [x,y]=pos(e),o=d.list[d.sel];o.x=x-drag[0];o.y=y-drag[1];fit(o);paint()}
 cv.onlostpointercapture=cv.onpointerup=()=>{drag=null;save()}
-function report(){if(j===0){let a=d.list.find(o=>o.id===0),b=d.list.find(o=>o.id===2),bad=d.list.find(blocked)
- return [bad?furniture[bad.id]+' 때문에 길이 막혀요. 점선 밖으로 옮겨 보세요.':'입구에서 창가까지 중앙 통로가 열려 있어요.',!a||!b?'소파와 독서 의자를 한 곳씩 배치해 보세요.':(a.x-600)*(b.x-600)>0?'두 좌석이 같은 쪽이에요. 대화 소리가 독서에 방해되지 않을까요?':'두 활동을 통로 양쪽으로 나누었어요.'].join(' ')}
+let cachedRoute
+function report(){if(j===0)return assessment()
  return j===1?'왼쪽부터 한 점씩 조명이 켜져요. 어느 작품에서 분위기가 가장 크게 바뀌나요?':'가까이에서 보이던 무늬가 먼 거리에서도 보이나요? 무늬 크기와 배경색을 바꿔 비교해 보세요.'}
 function render(){
- cancelAnimationFrame(raf);save();tools.replaceChildren();bar.replaceChildren();let n=d.step
+ cancelAnimationFrame(raf);save();tools.replaceChildren();bar.replaceChildren();let n=d.step;if(!j&&n===2)cachedRoute=route()
  el('role').textContent='0'+(j+3)+'　'+names[j];el('steps').textContent=['01　현장 탐색','02　디자인','03　테스트','04　포트폴리오'][n]+'　/　04'
- note.textContent=[brief[j],['가구를 추가하고 끌어 놓으세요. 점선은 입구에서 창가로 가는 길이에요.','벽에서 액자를 하나 고른 뒤 걸고 싶은 작품을 누르세요. 이미 걸린 작품은 자리가 바뀌어요.','실루엣을 고르고 두 가지 색과 반복 간격을 조합하세요.'][j],report(),'제목과 디자인 의도를 적고 A4 한 장으로 저장하세요.'][n]
+ note.textContent=[brief[j],['가구를 끌어 두 공간을 나눠 보세요. 가운데 점선은 걸어갈 수 있는 길이에요.','벽에서 액자를 하나 고른 뒤 걸고 싶은 작품을 누르세요. 이미 걸린 작품은 자리가 바뀌어요.','실루엣을 고르고 두 가지 색과 반복 간격을 조합하세요.'][j],report(),'제목과 디자인 의도를 적고 A4 한 장으로 저장하세요.'][n]
  const action=(s,f,on=false)=>btn(s,f,on,bar)
  if(n)action('‹ 이전',()=>{d.step--;render()})
  if(!n){label('첫 의뢰　/　'+title[j]);tools.append(brief[j]);label('현장의 단서　'+d.found.length+' / 2');clues[j].forEach((a,i)=>{btn((d.found.includes(i)?'✓ ':'✧ ')+a[2],()=>find(i),d.found.includes(i));if(d.found.includes(i)){let v=document.createElement('div');v.textContent=a[3];tools.append(v)}});if(d.found.length<2)note.textContent='작업실에서 빛나는 두 곳을 눌러 단서를 찾아보세요.'}
  if(n===1&&!j){
- label('가구 추가　/　'+d.list.length+'개');furniture.forEach((s,i)=>btn('＋ '+s,()=>{checkpoint();d.sel=d.list.length;d.list.push({id:i,x:[882,820,255,137,1065,383,469,925,967][i]+(d.sel%3)*12,y:[520,619,523,378,421,456,531,531,616][i],s:1});render()}))
+ label('가구 및 소품');tools.append('현재 '+d.list.length+'개 배치 · 수량 자유');tools.append(document.createElement('br'));furniture.forEach((s,i)=>btn('＋ '+s,()=>{checkpoint();d.sel=d.list.length;d.list.push({id:i,x:[882,820,255,137,1065,383,469,925,967][i]+(d.sel%3)*12,y:[520,619,523,378,421,456,531,531,616][i],s:1});render()}))
  let o=d.list[d.sel];if(o){label('선택　·　'+furniture[o.id]);btn('작게',()=>resize(-.1));btn('크게',()=>resize(.1));function resize(v){checkpoint();o.s=Math.max(.5,Math.min(1.45,o.s+v));fit(o);render()}
  btn('좌우 반전',()=>{checkpoint();o.flip=!o.flip;render()});btn('삭제',()=>{checkpoint();d.list.splice(d.sel,1);d.sel=0;render()})}
  label('러그 배색');choose(['숲','바다','노을'],'wall')
  if(history.length)action('실행 취소',()=>{d=JSON.parse(history.pop());render()})
  }
  if(n===1&&j===1){label('위치');choose(['왼쪽','가운데','오른쪽'],'sel');label('소장품');works.forEach((w,i)=>{let b=btn(w,()=>{let a=d.arts,k=a.indexOf(i);if(k>=0)a[k]=a[d.sel];a[d.sel]=i;render()},d.arts[d.sel]===i);b.style.borderRadius='9px';let thumb=document.createElement('canvas');thumb.width=91;thumb.height=68;thumb.getContext('2d').drawImage(pics[4],i%3*512,Math.floor(i/3)*512,512,512,0,0,91,68);thumb.style='width:80px;border-radius:4px;box-shadow:none';b.prepend(thumb)})
+ label('선택한 액자의 테두리');['호두나무','금빛','먹색'].forEach((name,i)=>btn(name,()=>{d.frames??=[0,0,0];d.frames[d.sel]=i;render()},(d.frames?.[d.sel]||0)===i))
+ label('작품 순서');for(let dir of [-1,1])btn(dir<0?'← 앞자리':'뒷자리 →',()=>{let a=d.sel,b=(a+dir+3)%3;[d.arts[a],d.arts[b]]=[d.arts[b],d.arts[a]];d.sel=b;render()})
  label('전시 벽');choose(['크림','남청','와인'],'wall')}
- if(n===1&&j===2){label('실루엣');choose(cuts,'cut');field('원단 색','tint','color');label('반복 무늬');choose(['단색','잎','마름모','선'],'pattern');field('무늬 색','ink','color');field('반복 간격','size','range',14,95)}
+ if(n===1&&j===2){label('실루엣');choose(cuts,'cut');field('원단 색','tint','color');label('반복 무늬');choose(['단색','잎','마름모','선','직접 그리기'],'pattern');field('무늬 색','ink','color');field('반복 간격','size','range',14,95);if(d.pattern===4){tile();tools.querySelectorAll('input[type=color]').forEach(a=>a.onchange=render)}}
  if((n===1&&j===1)||(n===2&&j)){label('조명');choose(['자연광','푸른빛','석양'],'light')}
- if(n===2){label('테스트 노트');tools.append(report());note.textContent=brief[j];action('디자인 수정',()=>{d.step=1;render()});begin=performance.now();function play(now){paint(now-begin);raf=requestAnimationFrame(play)}raf=requestAnimationFrame(play)}
+ if(n===2){if(!j)cachedRoute=route();label('테스트 노트');let feedback=document.createElement('div');feedback.style.whiteSpace='pre-line';feedback.textContent=report();tools.append(feedback);
+ if(!j){label('독서 공간 지정');choose(['자동','왼쪽','오른쪽'],'zone');field('내 배치의 이유 · 포트폴리오에 기록','idea','memo');tools.lastChild.addEventListener('input',()=>feedback.textContent=report())}
+ note.textContent=brief[j];action('디자인 수정',()=>{d.step=1;render()});begin=performance.now();function play(now){paint(now-begin);raf=requestAnimationFrame(play)}raf=requestAnimationFrame(play)}
  if(n===3){field('작품명','title');field('디자이너','name');field('누구를 위해 무엇을 바꿨나요?','idea','memo');action('수정하기',()=>{d.step=1;render()});action('PDF 저장 ↓',()=>folio(true),true);action('PNG 저장 ↓',()=>folio(false))}
  if(n<3&&(n||d.found.length===2))action(['디자인 시작 →',['동선 테스트 →','관람 테스트 →','무대 테스트 →'][j],'포트폴리오 →'][n],()=>{if(!j&&n===1&&!d.list.length){note.textContent='먼저 가구를 추가하세요.';return}d.step++;render();root.scrollTop=0},true)
  paint()
@@ -1246,8 +1293,8 @@ function folio(pdf){let a=document.createElement('canvas');a.width=1485;a.height
  line('ART JOB CITY     /     PORTFOLIO                                     N° 0'+(j+3),130,34,'#985331')
  line(d.title||title[j],274,81);line(names[j]+'     ·     '+d.name,359,36);g.drawImage(cv,90,425,1305,740)
  line('DESIGN   /   구성',1290,37,'#985331')
- line([Array.from(new Set(d.list.map(o=>furniture[o.id]))).join(' · ')+'   /   '+d.list.length+'개',d.arts.map(i=>works[i]).join('   →   ')+'   /   '+['자연광','푸른빛','석양'][d.light],cuts[d.cut]+'   /   '+d.tint+'   /   '+['단색','잎','마름모','선'][d.pattern]+'   '+d.ink][j],1367,40)
- line('CONCEPT   /   기획 의도',1510,37,'#985331');let row=0,s='';for(let ch of d.idea.replace(/\s+/g,' ')){if(ch==='\n'||g.measureText(s+ch).width>1290){line(s,1585+row++*57,37);s=''}if(ch!=='\n')s+=ch}line(s,1585+row*57,37);window.characterFile(pdf,a,'ArtCity09-'+names[j])}
+ line([Array.from(new Set(d.list.map(o=>furniture[o.id]))).join(' · ')+'   /   '+d.list.length+'개',d.arts.map(i=>works[i]).join('   →   ')+'   /   '+['자연광','푸른빛','석양'][d.light],cuts[d.cut]+'   /   '+d.tint+'   /   '+['단색','잎','마름모','선','직접 그리기'][d.pattern]+'   '+d.ink][j],1367,40)
+ line('CONCEPT   /   기획 의도',1510,37,'#985331');let row=0,s='';for(let ch of d.idea.replace(/\s+/g,' ')){if(ch==='\n'||g.measureText(s+ch).width>1290){line(s,1585+row++*57,37);s=''}if(ch!=='\n')s+=ch}line(s,1585+row*57,37);window.characterFile(pdf,a,'ArtCity10-'+names[j])}
 })()
 </script>
 </html>
