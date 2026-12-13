@@ -1138,12 +1138,21 @@ window.startGame=async name=>{author=name;storeKey='harborGame1'+name;init();try
 #tools9 button{margin:3px;padding:6px 10px}
 #atelier9 small{display:block;color:#edbe86;letter-spacing:.12em;margin:12px 0 6px}
 #atelier9 b{font: bold 22px serif;margin-right:auto}
-#note9{line-height:1.7;margin:18px 0}
+#mission9{margin:0 0 12px;padding:10px 16px;border-radius:12px;background:#ffedcc;color:#402938;font: bold clamp(14px,1.28vw,19px)/1.6 serif;word-break:keep-all;text-wrap:balance;text-align:center}#atelier9 .desk9{margin:12px auto;align-items:start}
+#atelier9 .desk9>div{min-width:0}
+#atelier9 .command12{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:flex-end;margin:0 0 10px}
+#note9{flex:1 1 310px;line-height:1.55;font-size:clamp(14px,1.16vw,17px);word-break:keep-all}
+#atelier9 #actions9{margin:0;justify-content:flex-end;gap:6px}
+#atelier9 #actions9:empty{display:none}
+#atelier9 #actions9 button{white-space:nowrap;padding:7px 12px}
+@media(max-width:900px){#atelier9 .desk9{grid-template-columns:minmax(0,1fr)}#atelier9 #actions9 button{font-size:13px;padding:6px 10px}#atelier9 .row9{margin:4px auto}#mission9{padding:7px 10px;margin-bottom:7px}}
+@media(min-width:901px){#atelier9 #stage9{max-height:max(290px,calc(100dvh - 235px));width:auto;max-width:100%;margin:auto}}
+
 @media(max-width:900px){#atelier9 .desk9{grid-template-columns:1fr;gap:4px}#atelier9{padding:8px}#atelier9 b{font-size:17px}#atelier9 button{font-size:13px;padding:6px 10px}}
 </style>
 <div id="atelier9" hidden>
 <div class="row9"><button id="out9">‹ 도시</button><b id="role9"></b><span id="steps9"></span><button id="reset9">새 작업</button></div>
-<div class="desk9"><div><canvas width="1200" height="680" id="stage9"></canvas><div id="note9"></div><div class="row9" id="actions9"></div></div><div id="tools9"></div></div>
+<div class="desk9"><div><div hidden id="mission9"></div><div class="command12"><div id="note9"></div><div class="row9" id="actions9"></div></div><canvas width="1200" height="680" id="stage9"></canvas></div><div id="tools9"></div></div>
 </div>
 <script>
 (()=>{
@@ -1263,7 +1272,7 @@ function report(){if(j===0)return assessment()
  return j===1?'왼쪽부터 한 점씩 조명이 켜져요. 어느 작품에서 분위기가 가장 크게 바뀌나요?':'가까이에서 보이던 무늬가 먼 거리에서도 보이나요? 무늬 크기와 배경색을 바꿔 비교해 보세요.'}
 function render(){
  cancelAnimationFrame(raf);save();tools.replaceChildren();bar.replaceChildren();let n=d.step;if(!j&&n===2)cachedRoute=route()
- el('role').textContent='0'+(j+3)+'　'+names[j];el('steps').textContent=['01　현장 탐색','02　디자인','03　테스트','04　포트폴리오'][n]+'　/　04'
+ el('mission').hidden=j!==0||n!==1;el('mission').textContent='교실을 혼자 책을 읽을 곳과 친구들이 대화할 곳으로 나눠 주세요. 가운데로 걸어 들어갈 수 있어야 해요.';el('role').textContent='0'+(j+3)+'　'+names[j];el('steps').textContent=['01　현장 탐색','02　디자인','03　테스트','04　포트폴리오'][n]+'　/　04'
  note.textContent=[brief[j],['가구를 끌어 두 공간을 나눠 보세요. 가운데 점선은 걸어갈 수 있는 길이에요.','벽에서 액자를 하나 고른 뒤 걸고 싶은 작품을 누르세요. 이미 걸린 작품은 자리가 바뀌어요.','실루엣을 고르고 두 가지 색과 반복 간격을 조합하세요.'][j],report(),'제목과 디자인 의도를 적고 A4 한 장으로 저장하세요.'][n]
  const action=(s,f,on=false)=>btn(s,f,on,bar)
  if(n)action('‹ 이전',()=>{d.step--;render()})
